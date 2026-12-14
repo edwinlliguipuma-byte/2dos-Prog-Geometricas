@@ -1,0 +1,2773 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Progresiones Geométricas | 2do BGU • Matemática</title>
+
+  <!-- KaTeX CDN para fórmulas matemáticas nítidas -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous" onload="renderAllMath()"></script>
+
+  <!-- CONECTOR OFICIAL A TU PLATAFORMA (RENDER) -->
+  <script>
+  (function () {
+    const p = new URLSearchParams(window.location.search);
+    const API_BASE = (p.get("api_url") || "https://plataforma-matematicas-bgu.onrender.com").replace(/\/+$/, "");
+    const MODULO_ID = (p.get("modulo_id") || "").trim();
+    const PARALELO = (p.get("paralelo") || p.get("curso") || "").trim();
+    const CALIFICAR_URL = p.get("calificar_url") || (MODULO_ID ? `${API_BASE}/api/modulo/${MODULO_ID}/calificar/` : "");
+    const CEDULA = (p.get("cedula") || localStorage.getItem("cedula_estudiante") || "").trim();
+    if (CEDULA) localStorage.setItem("cedula_estudiante", CEDULA);
+
+    window.PLATAFORMA_CONFIG = {
+      API_BASE,
+      MODULO_ID,
+      PARALELO,
+      CALIFICAR_URL,
+      CEDULA
+    };
+
+    window.enviarNotaPlataforma = async function (notaOAciertos, totalOpcional) {
+      const cedulaActiva = (window.PLATAFORMA_CONFIG.CEDULA || localStorage.getItem("cedula_estudiante") || "").trim();
+      const urlDestino = window.PLATAFORMA_CONFIG.CALIFICAR_URL;
+      if (!urlDestino || !cedulaActiva) return { ok: false, motivo: "Falta modulo_id o cedula" };
+
+      const payload = { cedula: cedulaActiva };
+      if (totalOpcional !== undefined && totalOpcional !== null) {
+        payload.aciertos = Number(notaOAciertos);
+        payload.total = Number(totalOpcional);
+      } else {
+        payload.nota = Number(notaOAciertos);
+      }
+
+      try {
+        const resp = await fetch(urlDestino, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        return { ok: resp.ok, status: resp.status };
+      } catch (e) {
+        return { ok: false, motivo: "Error de red" };
+      }
+    };
+
+    // Interceptor de respaldo por si se usa Google Apps Script
+    const origFetch = window.fetch;
+    window.fetch = function (url, opts) {
+      try {
+        const cedulaActiva = (window.PLATAFORMA_CONFIG.CEDULA || localStorage.getItem("cedula_estudiante") || "").trim();
+        if (CALIFICAR_URL && cedulaActiva && typeof url === "string" && url.includes("script.google.com") && opts && opts.body) {
+          const txt = typeof opts.body === "string" ? opts.body : "";
+          const mNota = txt.match(/"(?:nota|puntaje|calificacion|aciertos)"\s*:\s*"?([0-9]+(?:[.,][0-9]+)?)"?/i);
+          const mTot = txt.match(/"total"\s*:\s*"?([0-9]+(?:[.,][0-9]+)?)"?/i);
+          if (mNota) {
+            window.enviarNotaPlataforma(mNota[1].replace(",", "."), mTot ? mTot[1].replace(",", ".") : null);
+          }
+        }
+      } catch (e) {}
+      return origFetch.apply(this, arguments);
+    };
+  })();
+  </script>
+
+  <style>
+    :root {
+      --bg-page: #f1f5f9;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --primary: #1d4ed8;
+      --primary-dark: #1e3a8a;
+      --primary-soft: #eff6ff;
+      --accent: #0f766e;
+      --accent-soft: #f0fdfa;
+      --warm: #d97706;
+      --warm-soft: #fffbeb;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --success: #15803d;
+      --success-soft: #f0fdf4;
+      --board-bg: #0f1e24;
+      --board-text: #f8fafc;
+      --chalk-yellow: #fde047;
+      --chalk-cyan: #67e8f9;
+      --chalk-green: #86efac;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --border: #e2e8f0;
+      --radius: 16px;
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    /* Protege el renderizado interno de KaTeX */
+    .katex, .katex * {
+      box-sizing: content-box;
+    }
+
+    body {
+      background: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.6;
+      padding-bottom: 52px;
+    }
+
+    /* BARRA SUPERIOR INSTITUCIONAL */
+    .topbar {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 58%, #0f766e 100%);
+      color: #ffffff;
+      padding: 16px 20px;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.18);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .topbar-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .brand-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .pills-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .course-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      padding: 3px 11px;
+      border-radius: 999px;
+      font-size: 0.77rem;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+
+    .bank-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(110, 231, 183, 0.4);
+      color: #d1fae5;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    .brand-info h1 {
+      font-size: 1.26rem;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .student-chip {
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      display: none;
+    }
+
+    .voice-toggle-btn {
+      background: #ffffff;
+      color: var(--primary-dark);
+      border: none;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+
+    .voice-toggle-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .voice-toggle-btn.muted {
+      background: #334155;
+      color: #e2e8f0;
+    }
+
+    /* CONTENEDOR PRINCIPAL */
+    .container {
+      max-width: 1200px;
+      margin: 22px auto 0;
+      padding: 0 16px;
+    }
+
+    /* NAVEGACIÓN DE 4 PASOS */
+    .stage-nav {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+
+    @media (max-width: 960px) {
+      .stage-nav {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 560px) {
+      .stage-nav {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .stage-tab {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .stage-tab:hover {
+      border-color: var(--primary);
+      transform: translateY(-1px);
+    }
+
+    .stage-tab.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      box-shadow: 0 6px 16px rgba(29, 78, 216, 0.12);
+    }
+
+    .stage-num {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--border);
+      color: var(--text-main);
+      font-weight: 800;
+      font-size: 0.88rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .stage-tab.active .stage-num {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .stage-tab-text strong {
+      display: block;
+      font-size: 0.92rem;
+      color: var(--text-main);
+    }
+
+    .stage-tab-text span {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    /* ESCENARIO PRINCIPAL: PROFESOR + ÁREA DE TRABAJO */
+    .classroom-grid {
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .classroom-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* TARJETA DEL PROFESOR VIRTUAL ANIMADO */
+    .teacher-panel {
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1.5px solid var(--border);
+      box-shadow: var(--shadow);
+      padding: 18px;
+      position: sticky;
+      top: 86px;
+      text-align: center;
+    }
+
+    @media (max-width: 900px) {
+      .teacher-panel {
+        position: static;
+        display: grid;
+        grid-template-columns: 145px 1fr;
+        align-items: center;
+        text-align: left;
+        gap: 14px;
+        padding: 14px;
+      }
+    }
+
+    .teacher-stage {
+      background: linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%);
+      border-radius: 14px;
+      padding: 10px 6px 0;
+      border: 1.5px solid #bfdbfe;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .teacher-svg {
+      width: 100%;
+      max-width: 215px;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+
+    #teacher-body-group {
+      transform-origin: 120px 210px;
+      animation: teacherBreathe 3.4s ease-in-out infinite;
+    }
+
+    @keyframes teacherBreathe {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-2.5px); }
+    }
+
+    #teacher-head {
+      transform-origin: 120px 92px;
+      transition: transform 0.3s ease;
+    }
+
+    .teacher-panel.is-happy #teacher-head {
+      animation: headNod 0.55s ease-in-out 3;
+    }
+
+    @keyframes headNod {
+      0%, 100% { transform: rotate(0deg) translateY(0); }
+      40% { transform: rotate(4deg) translateY(4px); }
+      75% { transform: rotate(-2deg) translateY(-1px); }
+    }
+
+    .teacher-panel.is-support #teacher-head {
+      transform: rotate(-4deg) translateY(2px);
+    }
+
+    #teacher-pointer-arm {
+      transform-origin: 158px 132px;
+      transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .teacher-panel.is-explaining #teacher-pointer-arm {
+      animation: pointBoard 1.4s ease-in-out infinite;
+    }
+
+    @keyframes pointBoard {
+      0%, 100% { transform: rotate(-18deg) translate(4px, -4px); }
+      50% { transform: rotate(-28deg) translate(8px, -8px); }
+    }
+
+    .teacher-panel.is-happy #teacher-left-arm {
+      transform-origin: 82px 132px;
+      animation: cheerArm 0.7s ease-in-out 2;
+    }
+
+    @keyframes cheerArm {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(22deg) translateY(-4px); }
+    }
+
+    .eye-lid {
+      transform-origin: center;
+      animation: eyeBlink 4.8s infinite;
+    }
+
+    @keyframes eyeBlink {
+      0%, 94%, 100% { transform: scaleY(0); }
+      97% { transform: scaleY(1); }
+    }
+
+    #mouth-talking {
+      display: none;
+      transform-origin: 120px 95px;
+    }
+
+    .teacher-panel.is-talking #mouth-resting {
+      display: none;
+    }
+
+    .teacher-panel.is-talking #mouth-talking {
+      display: block;
+      animation: mouthTalk 0.24s ease-in-out infinite alternate;
+    }
+
+    @keyframes mouthTalk {
+      0% { transform: scaleY(0.45); }
+      100% { transform: scaleY(1.25); }
+    }
+
+    .teacher-badge {
+      display: inline-block;
+      margin-top: 10px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .teacher-panel.is-happy .teacher-badge {
+      background: var(--success-soft);
+      color: var(--success);
+    }
+
+    .teacher-panel.is-support .teacher-badge {
+      background: var(--warm-soft);
+      color: #b45309;
+    }
+
+    .speech-bubble {
+      margin-top: 10px;
+      background: var(--surface-soft);
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 0.9rem;
+      color: var(--text-main);
+      text-align: left;
+      position: relative;
+      min-height: 76px;
+    }
+
+    .teacher-panel.is-happy .speech-bubble {
+      background: var(--success-soft);
+      border-color: #86efac;
+    }
+
+    .teacher-panel.is-support .speech-bubble {
+      background: var(--warm-soft);
+      border-color: #fcd34d;
+    }
+
+    /* PANEL DERECHO DE CONTENIDO */
+    .workspace-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1.5px solid var(--border);
+      box-shadow: var(--shadow);
+      padding: 24px;
+    }
+
+    .section-view {
+      display: none;
+    }
+
+    .section-view.active {
+      display: block;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1.5px solid var(--border);
+    }
+
+    .section-header h2 {
+      font-size: 1.3rem;
+      color: var(--primary-dark);
+      font-weight: 800;
+    }
+
+    /* CONCEPTO BREVE DEL TEMA */
+    .concept-box {
+      background: linear-gradient(135deg, #f0fdfa 0%, #eff6ff 100%);
+      border: 1.5px solid #99f6e4;
+      border-left: 5px solid var(--accent);
+      border-radius: 12px;
+      padding: 13px 16px;
+      margin-bottom: 16px;
+      font-size: 0.93rem;
+      color: var(--text-main);
+    }
+
+    .concept-title {
+      font-weight: 800;
+      color: var(--accent);
+      font-size: 0.95rem;
+      margin-bottom: 4px;
+    }
+
+    .concept-example {
+      margin-top: 5px;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    /* TARJETAS DE FÓRMULAS CLAVE (SIN SELECTORES GENÉRICOS A SPAN) */
+    .formula-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 720px) {
+      .formula-strip {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .formula-card {
+      background: var(--surface-soft);
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 12px 14px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .formula-title {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--primary);
+      letter-spacing: 0.3px;
+      margin-bottom: 6px;
+    }
+
+    .formula-math {
+      font-size: 1.12rem;
+      color: var(--text-main);
+      padding: 2px 0;
+    }
+
+    .formula-math .katex-display {
+      margin: 0.25em 0;
+    }
+
+    /* PIZARRA DIGITAL */
+    .example-switcher {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .ex-btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--text-main);
+      font-weight: 700;
+      font-size: 0.86rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .ex-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .chalkboard {
+      background: radial-gradient(circle at top right, #163038 0%, var(--board-bg) 75%);
+      color: var(--board-text);
+      border: 6px solid #475569;
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.55), 0 8px 20px rgba(15, 23, 42, 0.18);
+      position: relative;
+    }
+
+    .board-top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.2);
+      font-size: 0.85rem;
+    }
+
+    .board-problem {
+      background: rgba(255, 255, 255, 0.06);
+      border-left: 4px solid var(--chalk-yellow);
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 1.08rem;
+    }
+
+    .board-steps-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .board-step {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 12px 15px;
+      animation: fadeSlideIn 0.35s ease;
+    }
+
+    .board-step.current {
+      background: rgba(103, 232, 249, 0.11);
+      border-color: var(--chalk-cyan);
+      box-shadow: 0 0 0 2px rgba(103, 232, 249, 0.25);
+    }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .step-label {
+      font-size: 0.8rem;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      color: var(--chalk-cyan);
+      margin-bottom: 4px;
+      display: block;
+    }
+
+    .board-step.final-step .step-label {
+      color: var(--chalk-green);
+    }
+
+    .board-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: transform 0.15s ease, opacity 0.2s ease, background 0.2s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-secondary {
+      background: #e2e8f0;
+      color: var(--text-main);
+    }
+
+    .btn-why {
+      background: var(--warm-soft);
+      color: #92400e;
+      border: 1.5px solid #fcd34d;
+    }
+
+    .btn-accent {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .why-drawer {
+      margin-top: 14px;
+      background: #fffbeb;
+      border: 1.5px solid #fcd34d;
+      border-left: 5px solid var(--warm);
+      border-radius: 10px;
+      padding: 14px 16px;
+      color: #78350f;
+      font-size: 0.92rem;
+      display: none;
+    }
+
+    .why-drawer.visible {
+      display: block;
+      animation: fadeSlideIn 0.25s ease;
+    }
+
+    /* ENTRENAMIENTO, DEBERES Y EVALUACIÓN */
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .progress-bar-wrap {
+      width: 100%;
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+      width: 10%;
+      transition: width 0.3s ease;
+    }
+
+    .attempt-badge {
+      background: #eef2ff;
+      border: 1.5px solid #c7d2fe;
+      color: #3730a3;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.86rem;
+    }
+
+    .exercise-card {
+      background: var(--surface-soft);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+
+    .domain-tag {
+      display: inline-block;
+      background: #e0e7ff;
+      color: #3730a3;
+      font-size: 0.77rem;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      letter-spacing: 0.3px;
+      margin-bottom: 6px;
+    }
+
+    .prompt-math-box {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-left: 5px solid var(--primary);
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin: 10px 0 16px;
+      font-size: 1.1rem;
+    }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 620px) {
+      .options-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .option-btn {
+      background: #ffffff;
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 13px 15px;
+      text-align: left;
+      cursor: pointer;
+      font-size: 1rem;
+      color: var(--text-main);
+      transition: all 0.15s ease;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .option-btn.correct {
+      border-color: var(--success);
+      background: var(--success-soft);
+      color: #14532d;
+      font-weight: 700;
+    }
+
+    .option-btn.wrong {
+      border-color: var(--danger);
+      background: var(--danger-soft);
+      color: #7f1d1d;
+    }
+
+    .option-btn.selected-neutral {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+      font-weight: 700;
+    }
+
+    .option-letter {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      font-weight: 800;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .option-btn.correct .option-letter {
+      background: var(--success);
+      color: #ffffff;
+    }
+
+    .option-btn.wrong .option-letter {
+      background: var(--danger);
+      color: #ffffff;
+    }
+
+    .option-btn.selected-neutral .option-letter {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .hint-box {
+      margin-top: 14px;
+      background: #fffbeb;
+      border: 1.5px solid #fcd34d;
+      border-radius: 10px;
+      padding: 13px 15px;
+      color: #78350f;
+      font-size: 0.92rem;
+      display: none;
+    }
+
+    .hint-box.visible {
+      display: block;
+      animation: fadeSlideIn 0.25s ease;
+    }
+
+    .feedback-panel {
+      margin-top: 16px;
+      border-radius: 12px;
+      padding: 15px 17px;
+      font-size: 0.93rem;
+      display: none;
+    }
+
+    .feedback-panel.visible {
+      display: block;
+      animation: fadeSlideIn 0.25s ease;
+    }
+
+    .feedback-panel.ok {
+      background: var(--success-soft);
+      border: 1.5px solid #86efac;
+      color: #14532d;
+    }
+
+    .feedback-panel.err {
+      background: var(--danger-soft);
+      border: 1.5px solid #fca5a5;
+      color: #7f1d1d;
+    }
+
+    .neutral-notice {
+      background: #f1f5f9;
+      border: 1.5px solid #cbd5e1;
+      color: #334155;
+      padding: 12px 15px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      margin-bottom: 14px;
+    }
+
+    /* COMPROBANTE FINAL DE DOMINIO */
+    .receipt-card {
+      background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+      border: 2px solid var(--primary);
+      border-radius: 16px;
+      padding: 24px;
+      margin-top: 16px;
+      box-shadow: 0 10px 25px rgba(29, 78, 216, 0.1);
+    }
+
+    .medal-banner {
+      text-align: center;
+      padding: 18px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #eff6ff 0%, #f0fdfa 100%);
+      border: 1.5px solid #bfdbfe;
+      margin-bottom: 18px;
+    }
+
+    .medal-icon {
+      font-size: 3rem;
+      line-height: 1.1;
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .final-grade {
+      font-size: 2.35rem;
+      font-weight: 900;
+      color: var(--primary-dark);
+      margin: 4px 0;
+    }
+
+    .receipt-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+      margin: 16px 0;
+    }
+
+    .receipt-item {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+    }
+
+    .receipt-item span {
+      display: block;
+      color: var(--text-muted);
+      font-size: 0.78rem;
+    }
+
+    .receipt-item strong {
+      font-size: 0.96rem;
+      color: var(--text-main);
+    }
+
+    .sync-status {
+      background: var(--success-soft);
+      border: 1px solid #86efac;
+      color: #166534;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      text-align: center;
+      margin-top: 12px;
+    }
+
+    .sync-status.warn {
+      background: var(--warm-soft);
+      border-color: #fcd34d;
+      color: #92400e;
+    }
+
+    .inline-cedula-box {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      background: var(--primary-soft);
+      border: 1px solid #bfdbfe;
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+      font-size: 0.88rem;
+    }
+
+    .inline-cedula-box input {
+      padding: 7px 11px;
+      border: 1.5px solid #93c5fd;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      width: 170px;
+    }
+
+    .second-attempt-box {
+      margin-top: 18px;
+      background: #eff6ff;
+      border: 1.5px solid #93c5fd;
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+    }
+
+    @media print {
+      .topbar, .stage-nav, .teacher-panel, .board-controls, .second-attempt-box, .no-print {
+        display: none !important;
+      }
+      .classroom-grid {
+        display: block;
+      }
+      .workspace-card {
+        border: none;
+        box-shadow: none;
+        padding: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- BARRA SUPERIOR -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-info">
+        <div class="pills-row">
+          <span id="course-pill-label" class="course-pill">📘 2do BGU • Matemática</span>
+          <span class="bank-pill">🎲 Banco Aleatorio: 25 Reactivos</span>
+        </div>
+        <h1>Progresiones Geométricas: Término General y Suma</h1>
+      </div>
+      <div class="topbar-actions">
+        <div id="student-chip" class="student-chip"></div>
+        <button id="voice-btn" class="voice-toggle-btn" type="button" onclick="toggleVoice()">
+          🔊 Voz del Profe: Activada
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- NAVEGACIÓN DE 4 PASOS -->
+    <nav class="stage-nav" aria-label="Etapas de aprendizaje">
+      <button class="stage-tab active" id="tab-clase" type="button" onclick="cambiarBloque('clase')">
+        <span class="stage-num">1</span>
+        <div class="stage-tab-text">
+          <strong>Pizarra Paso a Paso</strong>
+          <span>Concepto, fórmulas y ejemplos</span>
+        </div>
+      </button>
+      <button class="stage-tab" id="tab-entreno" type="button" onclick="cambiarBloque('entreno')">
+        <span class="stage-num">2</span>
+        <div class="stage-tab-text">
+          <strong>Entrenamiento</strong>
+          <span>3 ejercicios con pistas</span>
+        </div>
+      </button>
+      <button class="stage-tab" id="tab-deberes" type="button" onclick="cambiarBloque('deberes')">
+        <span class="stage-num">3</span>
+        <div class="stage-tab-text">
+          <strong>Deberes</strong>
+          <span>10 ejercicios prácticos</span>
+        </div>
+      </button>
+      <button class="stage-tab" id="tab-reto" type="button" onclick="cambiarBloque('reto')">
+        <span class="stage-num">4</span>
+        <div class="stage-tab-text">
+          <strong>Evaluación (10 pts)</strong>
+          <span>5 al azar de 25 • 2 intentos</span>
+        </div>
+      </button>
+    </nav>
+
+    <!-- ESCENARIO PRINCIPAL -->
+    <div class="classroom-grid">
+
+      <!-- PROFESOR VIRTUAL ANIMADO -->
+      <aside id="teacher-panel" class="teacher-panel is-explaining">
+        <div class="teacher-stage">
+          <svg class="teacher-svg" viewBox="0 0 240 235" role="img" aria-label="Profesor virtual animado">
+            <defs>
+              <linearGradient id="shirtGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#2563eb"/>
+                <stop offset="100%" stop-color="#1e3a8a"/>
+              </linearGradient>
+              <linearGradient id="skinGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#fed7aa"/>
+                <stop offset="100%" stop-color="#fdba74"/>
+              </linearGradient>
+            </defs>
+
+            <g id="teacher-body-group">
+              <path d="M 62 225 C 62 162, 82 132, 120 132 C 158 132, 178 162, 178 225 Z" fill="url(#shirtGrad)"/>
+              <polygon points="104,132 120,152 112,158 98,136" fill="#ffffff"/>
+              <polygon points="136,132 120,152 128,158 142,136" fill="#ffffff"/>
+              <polygon points="116,148 124,148 127,205 120,214 113,205" fill="#0d9488"/>
+
+              <g id="teacher-left-arm">
+                <path d="M 80 144 Q 56 168 64 196" fill="none" stroke="#1e40af" stroke-width="18" stroke-linecap="round"/>
+                <circle cx="64" cy="198" r="10" fill="url(#skinGrad)"/>
+              </g>
+
+              <rect x="110" y="108" width="20" height="26" rx="8" fill="#fb923c"/>
+
+              <g id="teacher-head">
+                <circle cx="84" cy="76" r="8" fill="#fdba74"/>
+                <circle cx="156" cy="76" r="8" fill="#fdba74"/>
+                <rect x="86" y="34" width="68" height="80" rx="32" fill="url(#skinGrad)"/>
+                <path d="M 84 62 C 82 26, 158 26, 156 62 C 152 44, 134 38, 120 40 C 102 38, 88 46, 84 62 Z" fill="#1e293b"/>
+
+                <path id="brow-left" d="M 97 60 Q 105 56 113 60" fill="none" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+                <path id="brow-right" d="M 127 60 Q 135 56 143 60" fill="none" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+
+                <rect x="93" y="63" width="23" height="16" rx="5" fill="rgba(255,255,255,0.28)" stroke="#0f172a" stroke-width="2.5"/>
+                <rect x="124" y="63" width="23" height="16" rx="5" fill="rgba(255,255,255,0.28)" stroke="#0f172a" stroke-width="2.5"/>
+                <line x1="116" y1="70" x2="124" y2="70" stroke="#0f172a" stroke-width="2.5"/>
+
+                <circle cx="104.5" cy="71" r="3.2" fill="#0f172a"/>
+                <circle cx="135.5" cy="71" r="3.2" fill="#0f172a"/>
+                <circle cx="105.5" cy="70" r="1" fill="#ffffff"/>
+                <circle cx="136.5" cy="70" r="1" fill="#ffffff"/>
+
+                <rect class="eye-lid" x="95" y="65" width="19" height="12" rx="4" fill="#fdba74"/>
+                <rect class="eye-lid" x="126" y="65" width="19" height="12" rx="4" fill="#fdba74"/>
+
+                <path d="M 120 72 L 117 83 L 122 84" fill="none" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"/>
+
+                <path id="mouth-resting" d="M 108 93 Q 120 102 132 93" fill="none" stroke="#9a3412" stroke-width="3" stroke-linecap="round"/>
+                <ellipse id="mouth-talking" cx="120" cy="95" rx="8" ry="5.5" fill="#991b1b"/>
+              </g>
+
+              <g id="teacher-pointer-arm">
+                <path d="M 160 142 Q 186 130 202 112" fill="none" stroke="#1d4ed8" stroke-width="18" stroke-linecap="round"/>
+                <line x1="200" y1="114" x2="236" y2="74" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/>
+                <circle cx="236" cy="74" r="4.5" fill="#ef4444"/>
+                <circle cx="203" cy="111" r="10" fill="url(#skinGrad)"/>
+              </g>
+            </g>
+          </svg>
+        </div>
+
+        <div>
+          <span id="teacher-state-badge" class="teacher-badge">Explicando en pizarra</span>
+          <div id="teacher-speech" class="speech-bubble">
+            ¡Hola! Soy tu Profe Virtual de <strong>2do BGU</strong>. Una <strong>progresión geométrica</strong> es una sucesión donde cada término se obtiene multiplicando el anterior por una razón constante $r$. Pulsa <em>Siguiente paso</em> en la pizarra.
+          </div>
+        </div>
+      </aside>
+
+      <!-- ÁREA INTERACTIVA DERECHA -->
+      <section class="workspace-card">
+
+        <!-- PASO 1: PIZARRA MATEMÁTICA PASO A PASO -->
+        <div id="view-clase" class="section-view active">
+          <div class="section-header">
+            <h2>Paso 1: Pizarra Matemática Paso a Paso</h2>
+            <div class="example-switcher">
+              <button class="ex-btn active" id="ex-btn-0" type="button" onclick="cargarEjemplo(0)">Ejemplo 1: Término General $a_n$</button>
+              <button class="ex-btn" id="ex-btn-1" type="button" onclick="cargarEjemplo(1)">Ejemplo 2: Suma de Términos $S_n$</button>
+            </div>
+          </div>
+
+          <!-- PEQUEÑO CONCEPTO SIEMPRE VISIBLE DEL TEMA -->
+          <div class="concept-box">
+            <div class="concept-title">📖 Concepto clave: ¿Qué es una Progresión Geométrica (P.G.)?</div>
+            <div>
+              Es una sucesión numérica en la que cada término (después del primero) se obtiene <strong>multiplicando</strong> el término anterior por una cantidad fija llamada <strong>razón ($r$)</strong>.
+            </div>
+            <div class="concept-example">
+              <strong>Ejemplo rápido:</strong> $3,\; 6,\; 12,\; 24,\; \dots$ es una P.G. porque cada número se multiplica por $r = 2$.
+            </div>
+          </div>
+
+          <!-- RESUMEN DE FÓRMULAS CLAVE (RENDERIZADO NITIDO) -->
+          <div class="formula-strip">
+            <div class="formula-card">
+              <div class="formula-title">RAZÓN GEOMÉTRICA ($r$)</div>
+              <div class="formula-math">$$r = \frac{a_n}{a_{n-1}}$$</div>
+            </div>
+            <div class="formula-card">
+              <div class="formula-title">TÉRMINO GENERAL ($a_n$)</div>
+              <div class="formula-math">$$a_n = a_1 \cdot r^{n-1}$$</div>
+            </div>
+            <div class="formula-card">
+              <div class="formula-title">SUMA FINITA ($r \neq 1$)</div>
+              <div class="formula-math">$$S_n = \frac{a_1(r^n - 1)}{r - 1}$$</div>
+            </div>
+          </div>
+
+          <div class="chalkboard">
+            <div class="board-top-bar">
+              <span id="board-title" style="color: var(--chalk-yellow); font-weight: 800;">EJEMPLO 1 • TÉRMINO GENERAL</span>
+              <span id="board-step-counter" style="color: #cbd5e1; font-weight: 700;">Paso 1 de 4</span>
+            </div>
+
+            <div id="board-problem" class="board-problem"></div>
+            <div id="board-steps-list" class="board-steps-list"></div>
+          </div>
+
+          <div class="board-controls">
+            <button id="btn-next-step" class="btn btn-primary" type="button" onclick="siguientePaso()">▶ Siguiente paso</button>
+            <button id="btn-repeat-step" class="btn btn-secondary" type="button" onclick="repetirPaso()">↺ Repetir paso</button>
+            <button id="btn-why-step" class="btn btn-why" type="button" onclick="togglePorQue()">💡 ¿Por qué se hace esto?</button>
+            <button class="btn btn-accent" type="button" style="margin-left: auto;" onclick="cambiarBloque('entreno')">Ir a Paso 2: Entrenamiento →</button>
+          </div>
+
+          <div id="why-drawer" class="why-drawer"></div>
+        </div>
+
+        <!-- PASO 2: MODO ENTRENAMIENTO CON PISTAS PROGRESIVAS -->
+        <div id="view-entreno" class="section-view">
+          <div class="section-header">
+            <h2>Paso 2: Entrenamiento con Pistas Progresivas</h2>
+            <span id="train-progress-badge" style="font-weight: 800; color: var(--primary); font-size: 0.9rem;">Ejercicio 1 de 3</span>
+          </div>
+
+          <p style="color: var(--text-muted); font-size: 0.92rem; margin-bottom: 14px;">
+            Practica sin miedo: aquí no hay calificación. Si dudas o fallas, te daré hasta <strong>2 pistas graduales</strong> para destrabarte.
+          </p>
+
+          <div class="exercise-card">
+            <div id="train-question-title" style="font-weight: 800; color: var(--primary-dark);"></div>
+            <div id="train-math-prompt" class="prompt-math-box"></div>
+            <div id="train-options" class="options-grid"></div>
+
+            <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px;">
+              <button id="btn-ask-hint" class="btn btn-why" type="button" onclick="pedirPista()">💡 Pedir pista al Profe (0/2)</button>
+              <button id="btn-next-train" class="btn btn-primary" type="button" style="display: none;" onclick="siguienteEntrenamiento()">Siguiente ejercicio →</button>
+            </div>
+
+            <div id="train-hint-box" class="hint-box"></div>
+            <div id="train-feedback" class="feedback-panel"></div>
+          </div>
+        </div>
+
+        <!-- PASO 3: DEBERES (10 EJERCICIOS) -->
+        <div id="view-deberes" class="section-view">
+          <div class="section-header">
+            <h2>Paso 3: Deberes Prácticos (10 Ejercicios)</h2>
+            <span id="hw-progress-badge" style="font-weight: 800; color: var(--primary); font-size: 0.9rem;">Ejercicio 1 de 10</span>
+          </div>
+
+          <div class="progress-bar-wrap">
+            <div id="hw-progress-fill" class="progress-bar-fill"></div>
+          </div>
+
+          <div id="hw-active-area" class="exercise-card">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+              <span id="hw-question-title" style="font-weight: 800; color: var(--primary-dark);"></span>
+              <span id="hw-hits-live" style="font-size: 0.85rem; font-weight: 700; color: var(--text-muted);">Aciertos en deber: 0 / 10</span>
+            </div>
+
+            <div id="hw-math-prompt" class="prompt-math-box"></div>
+            <div id="hw-options" class="options-grid"></div>
+
+            <div id="hw-feedback" class="feedback-panel"></div>
+
+            <div style="margin-top: 16px; text-align: right;">
+              <button id="btn-next-hw" class="btn btn-primary" type="button" style="display: none;" onclick="siguienteDeber()">Siguiente ejercicio del deber →</button>
+            </div>
+          </div>
+
+          <div id="hw-done-area" style="display: none;" class="receipt-card">
+            <div class="medal-banner">
+              <span class="medal-icon">📘</span>
+              <strong style="font-size: 1.2rem; color: var(--primary-dark);">¡Deberes Completados (10/10)!</strong>
+              <p id="hw-summary-text" style="color: var(--text-muted); font-size: 0.95rem; margin-top: 6px;"></p>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;">
+              <button class="btn btn-secondary" type="button" onclick="reiniciarDeberes()">↺ Repetir los 10 ejercicios</button>
+              <button class="btn btn-accent" type="button" onclick="cambiarBloque('reto')">Ir al Paso 4: Evaluación Final →</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- PASO 4: EVALUACIÓN FINAL (5 EJERCICIOS AL AZAR DE BANCO DE 25, MÁX. 2 INTENTOS PROMEDIADOS) -->
+        <div id="view-reto" class="section-view">
+          <div class="section-header">
+            <h2>Paso 4: Evaluación Final (Sobre 10.00)</h2>
+            <span id="attempt-badge" class="attempt-badge">Intento 1 de 2</span>
+          </div>
+
+          <div id="optional-cedula-bar" class="inline-cedula-box">
+            <span>🪪 <strong>Cédula del estudiante (necesaria para registrar en plataforma):</strong></span>
+            <input type="text" id="manual-cedula-input" placeholder="Ej. 0912345678" maxlength="13" oninput="actualizarCedulaManual(this.value)" />
+          </div>
+
+          <div id="reto-active-area">
+            <div class="neutral-notice">
+              🛡️ <strong>Evaluación Aleatoria Anti-Copia (2do BGU):</strong> El sistema selecciona al azar <strong>5 ejercicios distintos</strong> de un banco maestro de <strong>25 problemas</strong> (1 por cada destreza fundamental) y mezcla sus opciones. No se revelan aciertos durante la prueba. Al finalizar tu <strong>1er intento</strong>, tu nota se envía a la plataforma; si deseas mejorarla, puedes rendir un <strong>2do intento con 5 preguntas totalmente nuevas</strong> y ambas notas se promedian.
+            </div>
+
+            <div class="progress-header">
+              <span id="reto-counter" style="font-weight: 800; color: var(--primary-dark);">Pregunta 1 de 5</span>
+              <span id="reto-attempt-info" style="font-weight: 700; color: var(--text-muted);">Registrando respuestas...</span>
+            </div>
+
+            <div class="progress-bar-wrap">
+              <div id="reto-progress-fill" class="progress-bar-fill" style="width: 20%;"></div>
+            </div>
+
+            <div class="exercise-card">
+              <span id="reto-domain-tag" class="domain-tag">Destreza 1 de 5</span>
+              <div id="reto-math-prompt" class="prompt-math-box"></div>
+              <div id="reto-options" class="options-grid"></div>
+
+              <div style="margin-top: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                <span id="reto-selection-hint" style="font-size: 0.86rem; color: var(--text-muted);">Selecciona una opción para continuar.</span>
+                <button id="btn-next-reto" class="btn btn-primary" type="button" disabled onclick="siguientePreguntaReto()">Confirmar y siguiente →</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- COMPROBANTE VISUAL AL FINALIZAR INTENTO 1 O INTENTO 2 -->
+          <div id="reto-result-area" style="display: none;">
+            <div class="receipt-card">
+              <div class="medal-banner">
+                <span id="medal-icon" class="medal-icon">🎓</span>
+                <strong id="medal-title" style="font-size: 1.2rem; color: var(--primary-dark);">Evaluación Registrada</strong>
+                <div id="final-grade-display" class="final-grade">0.00 / 10.00</div>
+                <p id="final-summary-text" style="color: var(--text-muted); font-size: 0.92rem;"></p>
+              </div>
+
+              <div class="receipt-grid">
+                <div class="receipt-item">
+                  <span>Cédula Estudiante</span>
+                  <strong id="rec-student">No especificada</strong>
+                </div>
+                <div class="receipt-item">
+                  <span>Nota Intento 1</span>
+                  <strong id="rec-att1">-- / 10.00</strong>
+                </div>
+                <div class="receipt-item">
+                  <span>Nota Intento 2</span>
+                  <strong id="rec-att2">No realizado</strong>
+                </div>
+                <div class="receipt-item">
+                  <span>Nota Oficial Subida</span>
+                  <strong id="rec-official">-- / 10.00</strong>
+                </div>
+                <div class="receipt-item">
+                  <span>Módulo / Curso</span>
+                  <strong id="rec-modulo">2DO-BGU-PROG-GEOM</strong>
+                </div>
+                <div class="receipt-item">
+                  <span>Folio y Fecha</span>
+                  <strong id="rec-date">--/--/----</strong>
+                </div>
+              </div>
+
+              <div id="sync-status-box" class="sync-status">
+                ✅ Nota enviada a la plataforma.
+              </div>
+
+              <div id="second-attempt-panel" class="second-attempt-box no-print">
+                <p style="font-size: 0.93rem; color: var(--primary-dark); margin-bottom: 10px;">
+                  <strong>Ya enviaste tu 1er intento.</strong> ¿Deseas realizar tu <strong>2do y último intento</strong>?<br>
+                  <span style="font-size: 0.85rem; color: var(--text-muted);">Se sortearán 5 ejercicios completamente nuevos del banco de 25 y la calificación final será el promedio exacto entre ambos intentos.</span>
+                </p>
+                <button class="btn btn-primary" type="button" onclick="iniciarSegundoIntento()">
+                  🚀 Realizar 2do y último intento (Promediar)
+                </button>
+              </div>
+
+              <div class="no-print" style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 18px;">
+                <button id="btn-retry-sync" class="btn btn-accent" type="button" style="display: none;" onclick="reintentarEnvioPlataforma()">🔄 Reintentar envío a plataforma</button>
+                <button class="btn btn-secondary" type="button" onclick="window.print()">🖨 Imprimir / Guardar Comprobante</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <script>
+    /* =========================================================================
+       UTILIDAD DE MEZCLA ALEATORIA CON ENTROPÍA CRIPTOGRÁFICA (FISHER-YATES)
+       ========================================================================= */
+    function randomInt(maxExclusive) {
+      if (window.crypto && window.crypto.getRandomValues) {
+        const arr = new Uint32Array(1);
+        window.crypto.getRandomValues(arr);
+        return arr[0] % maxExclusive;
+      }
+      return Math.floor(Math.random() * maxExclusive);
+    }
+
+    function mezclarArreglo(lista) {
+      const copia = lista.map(item => (typeof item === 'object' && item !== null ? { ...item } : item));
+      for (let i = copia.length - 1; i > 0; i--) {
+        const j = randomInt(i + 1);
+        [copia[i], copia[j]] = [copia[j], copia[i]];
+      }
+      return copia;
+    }
+
+    /* =========================================================================
+       1. SINCRONIZACIÓN DE DATOS CON TU PLATAFORMA
+       ========================================================================= */
+    const urlParams = new URLSearchParams(window.location.search);
+    const studentNombre = (urlParams.get('nombre') || '').trim();
+    const moduloId = (window.PLATAFORMA_CONFIG && window.PLATAFORMA_CONFIG.MODULO_ID) || (urlParams.get('modulo_id') || '').trim();
+    const paralelo = (window.PLATAFORMA_CONFIG && window.PLATAFORMA_CONFIG.PARALELO) || '';
+
+    function getCedulaActiva() {
+      return ((window.PLATAFORMA_CONFIG && window.PLATAFORMA_CONFIG.CEDULA) || localStorage.getItem('cedula_estudiante') || '').trim();
+    }
+
+    function inicializarDatosPlataforma() {
+      const cedula = getCedulaActiva();
+      const chip = document.getElementById('student-chip');
+      const manualBox = document.getElementById('optional-cedula-bar');
+      const coursePill = document.getElementById('course-pill-label');
+
+      if (paralelo) {
+        coursePill.textContent = `📘 2do BGU "${paralelo.toUpperCase()}" • Matemática`;
+      }
+
+      if (studentNombre || cedula) {
+        chip.textContent = studentNombre && cedula
+          ? `👤 ${studentNombre} (${cedula})`
+          : studentNombre
+            ? `👤 ${studentNombre}`
+            : `🪪 Cédula: ${cedula}`;
+        chip.style.display = 'inline-flex';
+      }
+
+      if (cedula && manualBox) {
+        manualBox.style.display = 'none';
+      }
+    }
+
+    function actualizarCedulaManual(val) {
+      const clean = val.trim();
+      if (window.PLATAFORMA_CONFIG) {
+        window.PLATAFORMA_CONFIG.CEDULA = clean;
+      }
+      if (clean) {
+        localStorage.setItem('cedula_estudiante', clean);
+      }
+      const chip = document.getElementById('student-chip');
+      if (clean) {
+        chip.textContent = `🪪 Cédula: ${clean}`;
+        chip.style.display = 'inline-flex';
+      } else if (!studentNombre) {
+        chip.style.display = 'none';
+      }
+    }
+
+    /* =========================================================================
+       2. RENDERIZADO DE FÓRMULAS CON KATEX
+       ========================================================================= */
+    function renderAllMath(targetEl = document.body) {
+      if (typeof renderMathInElement === 'function') {
+        renderMathInElement(targetEl, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false }
+          ],
+          throwOnError: false
+        });
+      }
+    }
+
+    /* =========================================================================
+       3. PROFESOR VIRTUAL ANIMADO + VOZ EN ESPAÑOL
+       ========================================================================= */
+    let voiceEnabled = true;
+    let selectedSpanishVoice = null;
+    let talkFallbackTimer = null;
+
+    function loadSpanishVoice() {
+      if (!('speechSynthesis' in window)) return;
+      const voices = window.speechSynthesis.getVoices();
+      if (!voices || !voices.length) return;
+      selectedSpanishVoice =
+        voices.find(v => /es-(EC|MX|ES|CO|AR|CL|PE|US)/i.test(v.lang)) ||
+        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('es')) ||
+        null;
+    }
+
+    if ('speechSynthesis' in window) {
+      loadSpanishVoice();
+      window.speechSynthesis.onvoiceschanged = loadSpanishVoice;
+    }
+
+    function toggleVoice() {
+      voiceEnabled = !voiceEnabled;
+      const btn = document.getElementById('voice-btn');
+      if (voiceEnabled) {
+        btn.textContent = '🔊 Voz del Profe: Activada';
+        btn.classList.remove('muted');
+        speakText('Voz activada. Una progresión geométrica es una sucesión en la que cada término se obtiene multiplicando el anterior por una razón constante.');
+      } else {
+        btn.textContent = '🔇 Voz del Profe: Silenciada';
+        btn.classList.add('muted');
+        stopSpeaking();
+      }
+    }
+
+    function stopSpeaking() {
+      clearTimeout(talkFallbackTimer);
+      document.getElementById('teacher-panel').classList.remove('is-talking');
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+    }
+
+    function speakText(plainText) {
+      const panel = document.getElementById('teacher-panel');
+      stopSpeaking();
+      if (!voiceEnabled || !plainText) return;
+
+      if ('speechSynthesis' in window) {
+        try {
+          const utter = new SpeechSynthesisUtterance(plainText);
+          if (selectedSpanishVoice) {
+            utter.voice = selectedSpanishVoice;
+            utter.lang = selectedSpanishVoice.lang;
+          } else {
+            utter.lang = 'es-ES';
+          }
+          utter.rate = 1.02;
+          utter.pitch = 1.03;
+
+          utter.onstart = () => panel.classList.add('is-talking');
+          utter.onend = () => panel.classList.remove('is-talking');
+          utter.onerror = () => panel.classList.remove('is-talking');
+
+          window.speechSynthesis.speak(utter);
+
+          const estimatedMs = Math.min(9500, Math.max(1800, plainText.length * 55));
+          talkFallbackTimer = setTimeout(() => {
+            panel.classList.remove('is-talking');
+          }, estimatedMs);
+          return;
+        } catch (e) {}
+      }
+
+      panel.classList.add('is-talking');
+      talkFallbackTimer = setTimeout(() => panel.classList.remove('is-talking'), 2200);
+    }
+
+    function setTeacherState(mood, badgeText, htmlSpeech, voiceSpeech) {
+      const panel = document.getElementById('teacher-panel');
+      const badge = document.getElementById('teacher-state-badge');
+      const bubble = document.getElementById('teacher-speech');
+
+      panel.classList.remove('is-explaining', 'is-happy', 'is-support');
+      if (mood === 'happy') panel.classList.add('is-happy');
+      else if (mood === 'support') panel.classList.add('is-support');
+      else panel.classList.add('is-explaining');
+
+      badge.textContent = badgeText;
+      bubble.innerHTML = htmlSpeech;
+      renderAllMath(bubble);
+
+      if (voiceSpeech) {
+        speakText(voiceSpeech);
+      }
+    }
+
+    /* =========================================================================
+       4. PASO 1: PIZARRA MATEMÁTICA PASO A PASO (2 EJEMPLOS RESUELTOS)
+       ========================================================================= */
+    const ejemplosPizarra = [
+      {
+        titulo: "EJEMPLO 1 • TÉRMINO GENERAL EN PROGRESIÓN GEOMÉTRICA",
+        enunciado: "Dada la progresión geométrica $3, 6, 12, 24, \\dots$, determina el **octavo término ($a_8$)**.",
+        pasos: [
+          {
+            etiqueta: "Paso 1: Identificar el primer término a₁ y calcular la razón r",
+            latex: "$$a_1 = 3 \\qquad \\text{y} \\qquad r = \\frac{a_2}{a_1} = \\frac{6}{3} = 2$$",
+            voz: "Paso uno: identificamos el primer término a sub uno igual a tres, y hallamos la razón r dividiendo el segundo término entre el primero: seis dividido para tres es igual a dos.",
+            porque: "<strong>¿Cómo comprobar que es progresión geométrica?</strong> A diferencia de la progresión aritmética (donde se resta), en la geométrica el cociente entre dos términos consecutivos siempre es constante: $\\frac{6}{3} = \\frac{12}{6} = \\frac{24}{12} = 2$."
+          },
+          {
+            etiqueta: "Paso 2: Plantear la fórmula del término general aₙ",
+            latex: "$$a_n = a_1 \\cdot r^{n-1} \\implies a_8 = 3 \\cdot 2^{8-1}$$",
+            voz: "Paso dos: escribimos la fórmula del término general: a sub n es igual a a sub uno por r elevado a n menos uno. Como buscamos el octavo término, reemplazamos n por ocho.",
+            porque: "<strong>¿Por qué el exponente es $n - 1$?</strong> Para avanzar desde el primer término ($a_1$) hasta el octavo ($a_8$), multiplicamos por la razón $r$ exactamente $8 - 1 = 7$ veces."
+          },
+          {
+            etiqueta: "Paso 3: Resolver primero la potencia 2⁷",
+            latex: "$$a_8 = 3 \\cdot 2^7 = 3 \\cdot 128$$",
+            voz: "Paso tres: por jerarquía de operaciones resolvemos primero la potencia: dos elevado a la séptima es ciento veintiocho.",
+            porque: "<strong>¡Cuidado con la jerarquía de operaciones!</strong> Nunca multipliques $3 \\cdot 2 = 6$ antes de elevar al exponente. Primero se calcula la potencia $2^7 = 128$ y después se multiplica por $a_1$."
+          },
+          {
+            etiqueta: "Paso 4: Multiplicar para obtener el término buscado",
+            latex: "$$a_8 = 3 \\cdot 128 = \\mathbf{384}$$",
+            voz: "Paso cuatro: multiplicamos tres por ciento veintiocho y obtenemos trescientos ochenta y cuatro como el octavo término de la progresión.",
+            porque: "<strong>Verificación rápida:</strong> Siguiendo la secuencia: $a_1=3,\\; a_2=6,\\; a_3=12,\\; a_4=24,\\; a_5=48,\\; a_6=96,\\; a_7=192,\\; a_8=384$."
+          }
+        ]
+      },
+      {
+        titulo: "EJEMPLO 2 • SUMA DE LOS PRIMEROS n TÉRMINOS (Sₙ)",
+        enunciado: "Calcula la **suma de los primeros 5 términos ($S_5$)** de la progresión geométrica $2, 6, 18, 54, \\dots$",
+        pasos: [
+          {
+            etiqueta: "Paso 1: Extraer los datos a₁, r y n",
+            latex: "$$a_1 = 2, \\qquad r = \\frac{6}{2} = 3, \\qquad n = 5$$",
+            voz: "Paso uno: identificamos los datos del problema: el primer término es dos, la razón es seis dividido para dos igual a tres, y el número de términos a sumar es cinco.",
+            porque: "<strong>Identificación clara:</strong> Verifica siempre que $r \\neq 1$, ya que la fórmula estándar de suma geométrica requiere que la razón sea distinta de uno."
+          },
+          {
+            etiqueta: "Paso 2: Aplicar la fórmula de la suma Sₙ",
+            latex: "$$S_n = \\frac{a_1 (r^n - 1)}{r - 1} \\implies S_5 = \\frac{2 (3^5 - 1)}{3 - 1}$$",
+            voz: "Paso dos: aplicamos la fórmula de la suma de los n primeros términos: a sub uno por r elevado a la n menos uno, todo dividido para r menos uno.",
+            porque: "<strong>Fórmula de suma finita:</strong> Cuando $r > 1$, conviene escribir $r^n - 1$ en el numerador y $r - 1$ en el denominador para trabajar con números positivos."
+          },
+          {
+            etiqueta: "Paso 3: Calcular la potencia 3⁵ y simplificar el denominador",
+            latex: "$$S_5 = \\frac{2 (243 - 1)}{2} = \\frac{2 (242)}{2}$$",
+            voz: "Paso tres: tres elevado a la quinta es doscientos cuarenta y tres; al restarle uno queda doscientos cuarenta y dos. En el denominador, tres menos uno es dos.",
+            porque: "<strong>Simplificación inteligente:</strong> Observa que el factor $2$ que multiplica arriba se puede simplificar directamente con el $2$ del denominador."
+          },
+          {
+            etiqueta: "Paso 4: Obtener la suma total S₅",
+            latex: "$$S_5 = \\mathbf{242}$$",
+            voz: "Paso cuatro: simplificamos el dos y obtenemos doscientos cuarenta y dos como la suma de los cinco primeros términos.",
+            porque: "<strong>Comprobación sumando término a término:</strong> $2 + 6 + 18 + 54 + 162 = 242$. ¡La fórmula ahorra mucho tiempo cuando $n$ es grande!"
+          }
+        ]
+      }
+    ];
+
+    let ejemploActual = 0;
+    let pasoActual = 0;
+
+    function cargarEjemplo(idx) {
+      ejemploActual = idx;
+      pasoActual = 0;
+      document.getElementById('ex-btn-0').classList.toggle('active', idx === 0);
+      document.getElementById('ex-btn-1').classList.toggle('active', idx === 1);
+      document.getElementById('why-drawer').classList.remove('visible');
+      renderizarPizarra(true);
+    }
+
+    function renderizarPizarra(conVoz = true) {
+      const ej = ejemplosPizarra[ejemploActual];
+      document.getElementById('board-title').textContent = ej.titulo;
+      document.getElementById('board-step-counter').textContent = `Paso ${pasoActual + 1} de ${ej.pasos.length}`;
+      document.getElementById('board-problem').innerHTML = ej.enunciado;
+
+      const list = document.getElementById('board-steps-list');
+      list.innerHTML = '';
+
+      for (let i = 0; i <= pasoActual; i++) {
+        const p = ej.pasos[i];
+        const div = document.createElement('div');
+        const isCurrent = i === pasoActual;
+        const isFinal = i === ej.pasos.length - 1;
+        div.className = `board-step ${isCurrent ? 'current' : ''} ${isFinal ? 'final-step' : ''}`;
+        div.innerHTML = `<span class="step-label">${p.etiqueta}</span><div>${p.latex}</div>`;
+        list.appendChild(div);
+      }
+
+      const btnNext = document.getElementById('btn-next-step');
+      if (pasoActual >= ej.pasos.length - 1) {
+        btnNext.disabled = true;
+        btnNext.textContent = '✔ Ejemplo completado';
+      } else {
+        btnNext.disabled = false;
+        btnNext.textContent = '▶ Siguiente paso';
+      }
+
+      renderAllMath(document.getElementById('view-clase'));
+
+      const pasoObj = ej.pasos[pasoActual];
+      if (conVoz) {
+        setTeacherState(
+          'explaining',
+          'Explicando paso ' + (pasoActual + 1),
+          `<strong>${pasoObj.etiqueta}:</strong><br>${pasoObj.voz}`,
+          pasoObj.voz
+        );
+      }
+    }
+
+    function siguientePaso() {
+      const ej = ejemplosPizarra[ejemploActual];
+      if (pasoActual < ej.pasos.length - 1) {
+        pasoActual++;
+        document.getElementById('why-drawer').classList.remove('visible');
+        renderizarPizarra(true);
+      }
+    }
+
+    function repetirPaso() {
+      renderizarPizarra(true);
+    }
+
+    function togglePorQue() {
+      const drawer = document.getElementById('why-drawer');
+      const ej = ejemplosPizarra[ejemploActual];
+      const pasoObj = ej.pasos[pasoActual];
+      if (drawer.classList.contains('visible')) {
+        drawer.classList.remove('visible');
+      } else {
+        drawer.innerHTML = `💡 <strong>Fundamento matemático:</strong> ${pasoObj.porque}`;
+        drawer.classList.add('visible');
+        renderAllMath(drawer);
+      }
+    }
+
+    /* =========================================================================
+       5. PASO 2: MODO ENTRENAMIENTO CON PISTAS PROGRESIVAS (3 EJERCICIOS)
+       ========================================================================= */
+    const ejerciciosEntreno = [
+      {
+        titulo: "Práctica 1: Hallar la razón r de la progresión",
+        enunciado: "Determina la razón $r$ de la siguiente progresión geométrica: $$5, 15, 45, 135, \\dots$$",
+        opciones: [
+          { latex: "$r = 3$", correcta: true, diagnostico: "" },
+          { latex: "$r = 10$", correcta: false, diagnostico: "<strong>Confundiste progresión aritmética con geométrica:</strong> $15 - 5 = 10$ es la diferencia, pero aquí debes <em>dividir</em> $\\frac{15}{5}$." },
+          { latex: "$r = \\frac{1}{3}$", correcta: false, diagnostico: "<strong>Invertiste el orden de la división:</strong> la razón es $\\frac{a_2}{a_1} = \\frac{15}{5}$, no $\\frac{5}{15}$." },
+          { latex: "$r = 5$", correcta: false, diagnostico: "<strong>Revisa los datos:</strong> $5$ es el primer término ($a_1$), no la razón de crecimiento." }
+        ],
+        pistas: [
+          "🔍 <strong>Pista 1 (Definición de razón):</strong> En una progresión geométrica, la razón se obtiene dividiendo cualquier término para su anterior: $r = \\frac{a_2}{a_1}$.",
+          "🔍 <strong>Pista 2 (Cálculo directo):</strong> Toma el segundo término ($15$) y divídelo entre el primero ($5$): $r = \\frac{15}{5}$."
+        ],
+        explicacionAcierto: "¡Excelente! $r = \\frac{15}{5} = 3$. Cada término se multiplica por $3$."
+      },
+      {
+        titulo: "Práctica 2: Calcular el quinto término (a₅)",
+        enunciado: "En la progresión geométrica $4, 8, 16, 32, \\dots$, calcula el **quinto término ($a_5$)**:",
+        opciones: [
+          { latex: "$64$", correcta: true, diagnostico: "" },
+          { latex: "$128$", correcta: false, diagnostico: "<strong>Revisa el exponente:</strong> usaste $n = 5$ en lugar de $n - 1 = 4$ en $a_5 = 4 \\cdot 2^{n-1}$." },
+          { latex: "$32$", correcta: false, diagnostico: "<strong>Revisa la posición:</strong> $32$ es el cuarto término ($a_4$); falta multiplicar una vez más por $r = 2$." },
+          { latex: "$256$", correcta: false, diagnostico: "<strong>Revisa la jerarquía:</strong> multiplicaste $4 \\cdot 2 = 8$ antes de elevar al exponente; primero calcula $2^4 = 16$." }
+        ],
+        pistas: [
+          "🔍 <strong>Pista 1 (Datos y fórmula):</strong> Aquí $a_1 = 4$, $r = \\frac{8}{4} = 2$ y $n = 5$. Usa $a_5 = a_1 \\cdot r^{5-1}$.",
+          "🔍 <strong>Pista 2 (Potencia y producto):</strong> Calcula primero $2^4 = 16$ y luego multiplica $4 \\cdot 16$."
+        ],
+        explicacionAcierto: "¡Muy bien! $a_5 = 4 \\cdot 2^4 = 4 \\cdot 16 = 64$."
+      },
+      {
+        titulo: "Práctica 3: Suma de los primeros 4 términos (S₄)",
+        enunciado: "Calcula la **suma de los primeros 4 términos ($S_4$)** de la progresión geométrica: $$1, 3, 9, 27, \\dots$$",
+        opciones: [
+          { latex: "$40$", correcta: true, diagnostico: "" },
+          { latex: "$80$", correcta: false, diagnostico: "<strong>Faltó dividir para $r - 1$:</strong> $80$ es el numerador $1(3^4 - 1)$, aún falta dividir entre $3 - 1 = 2$." },
+          { latex: "$27$", correcta: false, diagnostico: "<strong>Cuidado:</strong> $27$ es únicamente el cuarto término ($a_4$), no la suma de los cuatro términos." },
+          { latex: "$41$", correcta: false, diagnostico: "<strong>Revisa la fórmula:</strong> en el numerador se resta $1$ ($3^4 - 1 = 80$), no se suma $1$." }
+        ],
+        pistas: [
+          "🔍 <strong>Pista 1 (Fórmula de suma):</strong> Usa $S_4 = \\frac{a_1(r^4 - 1)}{r - 1}$ con $a_1 = 1$ y $r = 3$.",
+          "🔍 <strong>Pista 2 (Operación):</strong> Como $3^4 = 81$, reemplaza en $S_4 = \\frac{1(81 - 1)}{3 - 1} = \\frac{80}{2}$."
+        ],
+        explicacionAcierto: "¡Impecable! $S_4 = \\frac{80}{2} = 40$ (que coincide con $1 + 3 + 9 + 27 = 40$). Ahora pasemos a los deberes."
+      }
+    ];
+
+    let trainIdx = 0;
+    let trainHintsUsed = 0;
+    let trainSolved = false;
+    let opcionesActualesEntreno = [];
+
+    function cargarEntrenamiento() {
+      const ej = ejerciciosEntreno[trainIdx];
+      trainHintsUsed = 0;
+      trainSolved = false;
+      opcionesActualesEntreno = mezclarArreglo(ej.opciones);
+
+      document.getElementById('train-progress-badge').textContent = `Ejercicio ${trainIdx + 1} de ${ejerciciosEntreno.length}`;
+      document.getElementById('train-question-title').textContent = ej.titulo;
+      document.getElementById('train-math-prompt').innerHTML = ej.enunciado;
+
+      const hintBtn = document.getElementById('btn-ask-hint');
+      hintBtn.disabled = false;
+      hintBtn.textContent = '💡 Pedir pista al Profe (0/2)';
+
+      document.getElementById('btn-next-train').style.display = 'none';
+      document.getElementById('train-hint-box').classList.remove('visible');
+      document.getElementById('train-hint-box').innerHTML = '';
+      document.getElementById('train-feedback').classList.remove('visible');
+
+      const optContainer = document.getElementById('train-options');
+      optContainer.innerHTML = '';
+      const letras = ['A', 'B', 'C', 'D'];
+
+      opcionesActualesEntreno.forEach((op, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'option-btn';
+        btn.innerHTML = `<span class="option-letter">${letras[i]}</span><span>${op.latex}</span>`;
+        btn.onclick = () => evaluarEntrenamiento(i, btn);
+        optContainer.appendChild(btn);
+      });
+
+      renderAllMath(document.getElementById('view-entreno'));
+    }
+
+    function pedirPista(diagnosticoExtra = '') {
+      const ej = ejerciciosEntreno[trainIdx];
+      const hintBox = document.getElementById('train-hint-box');
+      const hintBtn = document.getElementById('btn-ask-hint');
+
+      if (trainHintsUsed < ej.pistas.length) {
+        trainHintsUsed++;
+      }
+
+      const pistasVisibles = ej.pistas.slice(0, trainHintsUsed).join('<br><br>');
+      hintBox.innerHTML = (diagnosticoExtra ? `${diagnosticoExtra}<br><br>` : '') + pistasVisibles;
+      hintBox.classList.add('visible');
+      renderAllMath(hintBox);
+
+      hintBtn.textContent = `💡 Pedir pista al Profe (${trainHintsUsed}/2)`;
+      if (trainHintsUsed >= ej.pistas.length) {
+        hintBtn.disabled = true;
+      }
+
+      setTeacherState(
+        'support',
+        `Pista ${trainHintsUsed} de 2`,
+        `Tranquilo, revisa esta pista sin revelar la respuesta:<br>${ej.pistas[trainHintsUsed - 1]}`,
+        `Revisa la pista ${trainHintsUsed}: verifica la razón y la fórmula correspondiente.`
+      );
+    }
+
+    function evaluarEntrenamiento(idx, btnEl) {
+      if (trainSolved) return;
+      const ej = ejerciciosEntreno[trainIdx];
+      const op = opcionesActualesEntreno[idx];
+      const fb = document.getElementById('train-feedback');
+
+      if (op.correcta) {
+        trainSolved = true;
+        btnEl.classList.add('correct');
+        document.querySelectorAll('#train-options .option-btn').forEach(b => b.disabled = true);
+        document.getElementById('btn-ask-hint').disabled = true;
+
+        fb.className = 'feedback-panel ok visible';
+        fb.innerHTML = `✅ <strong>¡Correcto!</strong> ${ej.explicacionAcierto}`;
+        renderAllMath(fb);
+
+        const nextBtn = document.getElementById('btn-next-train');
+        nextBtn.style.display = 'inline-flex';
+        nextBtn.textContent = trainIdx < ejerciciosEntreno.length - 1
+          ? 'Siguiente ejercicio de práctica →'
+          : 'Ir a Paso 3: Deberes (10 ejercicios) →';
+
+        setTeacherState(
+          'happy',
+          '¡Excelente acierto!',
+          `¡Muy bien hecho! ${ej.explicacionAcierto}`,
+          '¡Excelente acierto!'
+        );
+      } else {
+        btnEl.classList.add('wrong');
+        btnEl.disabled = true;
+        pedirPista(`⚠️ <strong>Revisa tu elección:</strong> ${op.diagnostico}`);
+      }
+    }
+
+    function siguienteEntrenamiento() {
+      if (trainIdx < ejerciciosEntreno.length - 1) {
+        trainIdx++;
+        cargarEntrenamiento();
+      } else {
+        cambiarBloque('deberes');
+      }
+    }
+
+    /* =========================================================================
+       6. PASO 3: DEBERES (10 EJERCICIOS DE AFIANZAMIENTO)
+       ========================================================================= */
+    const ejerciciosDeberes = [
+      {
+        titulo: "Deber 1 de 10 • Identificar la razón r",
+        enunciado: "Determina la razón $r$ de la progresión geométrica: $$2, 8, 32, 128, \\dots$$",
+        opciones: [
+          { latex: "$4$", correcta: true },
+          { latex: "$6$", correcta: false },
+          { latex: "$2$", correcta: false },
+          { latex: "$\\frac{1}{4}$", correcta: false }
+        ],
+        explicacion: "$r = \\frac{a_2}{a_1} = \\frac{8}{2} = 4$."
+      },
+      {
+        titulo: "Deber 2 de 10 • Razón fraccionaria (decreciente)",
+        enunciado: "Halla la razón $r$ de la progresión decreciente: $$81, 27, 9, 3, \\dots$$",
+        opciones: [
+          { latex: "$\\frac{1}{3}$", correcta: true },
+          { latex: "$3$", correcta: false },
+          { latex: "$-54$", correcta: false },
+          { latex: "$\\frac{1}{9}$", correcta: false }
+        ],
+        explicacion: "$r = \\frac{27}{81} = \\frac{1}{3}$ (al simplificar dividiendo numerador y denominador para $27$)."
+      },
+      {
+        titulo: "Deber 3 de 10 • Razón negativa (alternante)",
+        enunciado: "Calcula la razón $r$ de la progresión alternante: $$4, -12, 36, -108, \\dots$$",
+        opciones: [
+          { latex: "$-3$", correcta: true },
+          { latex: "$3$", correcta: false },
+          { latex: "$-16$", correcta: false },
+          { latex: "$-\\frac{1}{3}$", correcta: false }
+        ],
+        explicacion: "$r = \\frac{-12}{4} = -3$. Cuando la razón es negativa, los términos alternan de signo."
+      },
+      {
+        titulo: "Deber 4 de 10 • Término general a₄",
+        enunciado: "Calcula el cuarto término ($a_4$) de la progresión: $$3, 6, 12, \\dots$$",
+        opciones: [
+          { latex: "$24$", correcta: true },
+          { latex: "$48$", correcta: false },
+          { latex: "$18$", correcta: false },
+          { latex: "$36$", correcta: false }
+        ],
+        explicacion: "$a_1 = 3, r = 2 \\Rightarrow a_4 = 3 \\cdot 2^{4-1} = 3 \\cdot 8 = 24$."
+      },
+      {
+        titulo: "Deber 5 de 10 • Término general a₅",
+        enunciado: "Encuentra el quinto término ($a_5$) de la progresión: $$2, 6, 18, \\dots$$",
+        opciones: [
+          { latex: "$162$", correcta: true },
+          { latex: "$54$", correcta: false },
+          { latex: "$486$", correcta: false },
+          { latex: "$243$", correcta: false }
+        ],
+        explicacion: "$a_1 = 2, r = 3 \\Rightarrow a_5 = 2 \\cdot 3^4 = 2 \\cdot 81 = 162$."
+      },
+      {
+        titulo: "Deber 6 de 10 • Término en progresión decreciente",
+        enunciado: "Determina el quinto término ($a_5$) de la progresión: $$64, 32, 16, \\dots$$",
+        opciones: [
+          { latex: "$4$", correcta: true },
+          { latex: "$8$", correcta: false },
+          { latex: "$2$", correcta: false },
+          { latex: "$16$", correcta: false }
+        ],
+        explicacion: "$a_1 = 64, r = \\frac{1}{2} \\Rightarrow a_5 = 64 \\cdot \\left(\\frac{1}{2}\\right)^4 = \\frac{64}{16} = 4$."
+      },
+      {
+        titulo: "Deber 7 de 10 • Hallar el primer término a₁",
+        enunciado: "En una progresión geométrica, el tercer término es $a_3 = 20$ y la razón es $r = 2$. ¿Cuál es el primer término ($a_1$)?",
+        opciones: [
+          { latex: "$5$", correcta: true },
+          { latex: "$10$", correcta: false },
+          { latex: "$80$", correcta: false },
+          { latex: "$4$", correcta: false }
+        ],
+        explicacion: "$a_3 = a_1 \\cdot r^2 \\Rightarrow 20 = a_1 \\cdot 2^2 \\Rightarrow a_1 = \\frac{20}{4} = 5$."
+      },
+      {
+        titulo: "Deber 8 de 10 • Suma de los primeros 4 términos (S₄)",
+        enunciado: "Calcula la suma de los primeros 4 términos ($S_4$) de: $$2, 4, 8, 16, \\dots$$",
+        opciones: [
+          { latex: "$30$", correcta: true },
+          { latex: "$32$", correcta: false },
+          { latex: "$16$", correcta: false },
+          { latex: "$62$", correcta: false }
+        ],
+        explicacion: "$S_4 = \\frac{2(2^4 - 1)}{2 - 1} = 2(16 - 1) = 30$."
+      },
+      {
+        titulo: "Deber 9 de 10 • Suma de los primeros 3 términos (S₃)",
+        enunciado: "Halla la suma de los primeros 3 términos ($S_3$) de: $$5, 10, 20, \\dots$$",
+        opciones: [
+          { latex: "$35$", correcta: true },
+          { latex: "$40$", correcta: false },
+          { latex: "$20$", correcta: false },
+          { latex: "$75$", correcta: false }
+        ],
+        explicacion: "$S_3 = \\frac{5(2^3 - 1)}{2 - 1} = 5(8 - 1) = 35$."
+      },
+      {
+        titulo: "Deber 10 de 10 • Suma infinita convergente (|r| < 1)",
+        enunciado: "Calcula la suma de los infinitos términos ($S_\\infty = \\frac{a_1}{1 - r}$) de la progresión: $$12, 6, 3, 1.5, \\dots$$",
+        opciones: [
+          { latex: "$24$", correcta: true },
+          { latex: "$18$", correcta: false },
+          { latex: "$6$", correcta: false },
+          { latex: "$36$", correcta: false }
+        ],
+        explicacion: "Como $a_1 = 12$ y $|r| = \\frac{1}{2} < 1$, $S_\\infty = \\frac{12}{1 - \\frac{1}{2}} = \\frac{12}{\\frac{1}{2}} = 24$."
+      }
+    ];
+
+    let hwIdx = 0;
+    let hwAciertos = 0;
+    let hwRespondido = false;
+    let opcionesActualesDeber = [];
+
+    function cargarDeber() {
+      hwRespondido = false;
+      const ej = ejerciciosDeberes[hwIdx];
+      opcionesActualesDeber = mezclarArreglo(ej.opciones);
+
+      document.getElementById('hw-progress-badge').textContent = `Ejercicio ${hwIdx + 1} de 10`;
+      document.getElementById('hw-progress-fill').style.width = `${((hwIdx + 1) / 10) * 100}%`;
+      document.getElementById('hw-question-title').textContent = ej.titulo;
+      document.getElementById('hw-hits-live').textContent = `Aciertos en deber: ${hwAciertos} / 10`;
+      document.getElementById('hw-math-prompt').innerHTML = ej.enunciado;
+
+      document.getElementById('hw-feedback').classList.remove('visible');
+      document.getElementById('btn-next-hw').style.display = 'none';
+
+      const optContainer = document.getElementById('hw-options');
+      optContainer.innerHTML = '';
+      const letras = ['A', 'B', 'C', 'D'];
+
+      opcionesActualesDeber.forEach((op, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'option-btn';
+        btn.innerHTML = `<span class="option-letter">${letras[i]}</span><span>${op.latex}</span>`;
+        btn.onclick = () => responderDeber(i, btn);
+        optContainer.appendChild(btn);
+      });
+
+      renderAllMath(document.getElementById('view-deberes'));
+    }
+
+    function responderDeber(idx, btnEl) {
+      if (hwRespondido) return;
+      hwRespondido = true;
+
+      const ej = ejerciciosDeberes[hwIdx];
+      const op = opcionesActualesDeber[idx];
+      const buttons = document.querySelectorAll('#hw-options .option-btn');
+      buttons.forEach(b => b.disabled = true);
+
+      const fb = document.getElementById('hw-feedback');
+      if (op.correcta) {
+        btnEl.classList.add('correct');
+        hwAciertos++;
+        fb.className = 'feedback-panel ok visible';
+        fb.innerHTML = `✅ <strong>¡Correcto!</strong> ${ej.explicacion}`;
+        setTeacherState('happy', `Deber ${hwIdx + 1}/10`, `¡Muy bien! ${ej.explicacion}`, null);
+      } else {
+        btnEl.classList.add('wrong');
+        opcionesActualesDeber.forEach((o, i) => {
+          if (o.correcta) buttons[i].classList.add('correct');
+        });
+        fb.className = 'feedback-panel err visible';
+        fb.innerHTML = `❌ <strong>Revisa el procedimiento:</strong> ${ej.explicacion}`;
+        setTeacherState('support', `Deber ${hwIdx + 1}/10`, `Observa la resolución correcta: ${ej.explicacion}`, null);
+      }
+
+      document.getElementById('hw-hits-live').textContent = `Aciertos en deber: ${hwAciertos} / 10`;
+      renderAllMath(fb);
+
+      const nextBtn = document.getElementById('btn-next-hw');
+      nextBtn.style.display = 'inline-flex';
+      nextBtn.textContent = hwIdx < ejerciciosDeberes.length - 1
+        ? 'Siguiente ejercicio del deber →'
+        : '✔ Finalizar Deberes';
+    }
+
+    function siguienteDeber() {
+      if (hwIdx < ejerciciosDeberes.length - 1) {
+        hwIdx++;
+        cargarDeber();
+      } else {
+        document.getElementById('hw-active-area').style.display = 'none';
+        document.getElementById('hw-done-area').style.display = 'block';
+        document.getElementById('hw-summary-text').textContent =
+          `Resolviste los 10 ejercicios de deberes con ${hwAciertos} aciertos. ¡Ya estás listo para rendir la Evaluación Final!`;
+        setTeacherState(
+          'happy',
+          'Deberes completados',
+          `¡Completaste los 10 ejercicios del deber con <strong>${hwAciertos}/10</strong> aciertos! Cuando estés listo, pasa a la <strong>Evaluación Final</strong>.`,
+          'Has terminado los diez ejercicios de deberes. Ya puedes pasar a la evaluación final.'
+        );
+      }
+    }
+
+    function reiniciarDeberes() {
+      hwIdx = 0;
+      hwAciertos = 0;
+      document.getElementById('hw-done-area').style.display = 'none';
+      document.getElementById('hw-active-area').style.display = 'block';
+      cargarDeber();
+    }
+
+    /* =========================================================================
+       7. BANCO MAESTRO DE 25 EJERCICIOS (5 DESTREZAS × 5 REACTIVOS)
+       ========================================================================= */
+    const bancoMaestro25 = [
+      // --- DESTREZA 1: IDENTIFICACIÓN DE LA RAZÓN GEOMÉTRICA r (5 reactivos) ---
+      {
+        id: "PG-R01",
+        destreza: "Identificación de la razón r",
+        enunciado: "Determina la razón $r$ de la siguiente progresión geométrica: $$6, 18, 54, 162, \\dots$$",
+        opciones: [
+          { latex: "$3$", correcta: true },
+          { latex: "$12$", correcta: false },
+          { latex: "$\\frac{1}{3}$", correcta: false },
+          { latex: "$6$", correcta: false }
+        ]
+      },
+      {
+        id: "PG-R02",
+        destreza: "Identificación de la razón r",
+        enunciado: "Halla la razón $r$ de la progresión geométrica decreciente: $$125, 25, 5, 1, \\dots$$",
+        opciones: [
+          { latex: "$\\frac{1}{5}$", correcta: true },
+          { latex: "$5$", correcta: false },
+          { latex: "$-100$", correcta: false },
+          { latex: "$\\frac{1}{25}$", correcta: false }
+        ]
+      },
+      {
+        id: "PG-R03",
+        destreza: "Identificación de la razón r",
+        enunciado: "Determina la razón $r$ de la progresión geométrica alternante: $$5, -10, 20, -40, \\dots$$",
+        opciones: [
+          { latex: "$-2$", correcta: true },
+          { latex: "$2$", correcta: false },
+          { latex: "$-15$", correcta: false },
+          { latex: "$-\\frac{1}{2}$", correcta: false }
+        ]
+      },
+      {
+        id: "PG-R04",
+        destreza: "Identificación de la razón r",
+        enunciado: "Calcula la razón $r$ de la progresión geométrica: $$\\frac{3}{4}, \\frac{3}{2}, 3, 6, \\dots$$",
+        opciones: [
+          { latex: "$2$", correcta: true },
+          { latex: "$\\frac{1}{2}$", correcta: false },
+          { latex: "$\\frac{3}{4}$", correcta: false },
+          { latex: "$4$", correcta: false }
+        ]
+      },
+      {
+        id: "PG-R05",
+        destreza: "Identificación de la razón r",
+        enunciado: "Encuentra la razón $r$ de la progresión geométrica: $$7, 28, 112, 448, \\dots$$",
+        opciones: [
+          { latex: "$4$", correcta: true },
+          { latex: "$21$", correcta: false },
+          { latex: "$7$", correcta: false },
+          { latex: "$\\frac{1}{4}$", correcta: false }
+        ]
+      },
+
+      // --- DESTREZA 2: CÁLCULO DEL TÉRMINO GENERAL a_n (5 reactivos) ---
+      {
+        id: "PG-T01",
+        destreza: "Cálculo del término general aₙ",
+        enunciado: "Calcula el **sexto término ($a_6$)** de la progresión geométrica: $$5, 10, 20, 40, \\dots$$",
+        opciones: [
+          { latex: "$160$", correcta: true },
+          { latex: "$320$", correcta: false },
+          { latex: "$80$", correcta: false },
+          { latex: "$30$", correcta: false }
+        ]
+      },
+      {
+        id: "PG-T02",
+        destreza: "Cálculo del término general aₙ",
+        enunciado: "Determina el **quinto término ($a_5$)** de la progresión geométrica: $$2, 6, 18, 54, \\dots$$",
+        opciones: [
+          { latex: "$162$", correcta: true },
+          { latex: "$486$", correcta: false },
+          { latex: "$54$", correcta: false },
+          { latex: "$243$", correcta: false }
+        ]
+      },
+      {
+        id: "PG-T03",
+        destreza: "Cálculo del término general aₙ",
+        enunciado: "Halla el **quinto término ($a_5$)** de la progresión alternante: $$3, -6, 12, -24, \\dots$$",
+        opciones: [
+          { latex: "$48$", correcta: true },
+          { latex: "$-48$", correcta: false },
+          { latex: "$-96$", correcta: false },
+          { latex: "$24$", correcta: false }
+        ]
+      },
+      {
+        id: "PG-T04",
+        destreza: "Cálculo del término general aₙ",
+        enunciado: "Calcula el **quinto término ($a_5$)** de la progresión decreciente: $$243, 81, 27, \\dots$$",
+        opciones: [
+          { latex: "$3$", correcta: true },
+          { latex: "$9$", correcta: false },
+          { latex: "$1$", correcta: false },
+          { latex: "$27$", correcta: false }
+        ]
+      },
+      {
+        id: "PG-T05",
+        destreza: "Cálculo del término general aₙ",
+        enunciado: "Determina el **sexto término ($a_6$)** de la progresión decreciente: $$64, 32, 16, \\dots$$",
+        opciones: [
+          { latex: "$2$", correcta: true },
+          { latex: "$4$", correcta: false },
+          { latex: "$1$", correcta: false },
+          { latex: "$8$", correcta: false }
+        ]
+      },
+
+      // --- DESTREZA 3: DESPEJE DE ELEMENTOS (a₁, r o posición n) (5 reactivos) ---
+      {
+        id: "PG-D01",
+        destreza: "Determinación de elementos (a₁, r, n)",
+        enunciado: "En una progresión geométrica, el cuarto término es $a_4 = 54$ y la razón es $r = 3$. ¿Cuál es el **primer término ($a_1$)**?",
+        opciones: [
+          { latex: "$2$", correcta: true },
+          { latex: "$6$", correcta: false },
+          { latex: "$18$", correcta: false },
+          { latex: "$162$", correcta: false }
+        ]
+      },
+      {
+        id: "PG-D02",
+        destreza: "Determinación de elementos (a₁, r, n)",
+        enunciado: "Si el primer término de una progresión geométrica es $a_1 = 4$ y el cuarto término es $a_4 = 108$, ¿cuál es la **razón ($r$)**?",
+        opciones: [
+          { latex: "$3$", correcta: true },
+          { latex: "$27$", correcta: false },
+          { latex: "$9$", correcta: false },
+          { latex: "$4$", correcta: false }
+        ]
+      },
+      {
+        id: "PG-D03",
+        destreza: "Determinación de elementos (a₁, r, n)",
+        enunciado: "¿Qué lugar ocupa el término $192$ en la progresión geométrica $3, 6, 12, 24, \\dots$?",
+        opciones: [
+          { latex: "$n = 7$ (séptimo lugar)", correcta: true },
+          { latex: "$n = 6$ (sexto lugar)", correcta: false },
+          { latex: "$n = 8$ (octavo lugar)", correcta: false },
+          { latex: "$n = 5$ (quinto lugar)", correcta: false }
+        ]
+      },
+      {
+        id: "PG-D04",
+        destreza: "Determinación de elementos (a₁, r, n)",
+        enunciado: "En una progresión geométrica de términos positivos, $a_2 = 12$ y $a_4 = 48$. Calcula la **razón ($r$)**.",
+        opciones: [
+          { latex: "$2$", correcta: true },
+          { latex: "$4$", correcta: false },
+          { latex: "$18$", correcta: false },
+          { latex: "$6$", correcta: false }
+        ]
+      },
+      {
+        id: "PG-D05",
+        destreza: "Determinación de elementos (a₁, r, n)",
+        enunciado: "En una progresión geométrica, $a_5 = 80$ y $r = 2$. Determina el valor del **primer término ($a_1$)**.",
+        opciones: [
+          { latex: "$5$", correcta: true },
+          { latex: "$10$", correcta: false },
+          { latex: "$2.5$", correcta: false },
+          { latex: "$16$", correcta: false }
+        ]
+      },
+
+      // --- DESTREZA 4: SUMA DE TÉRMINOS (Sₙ Y S∞) (5 reactivos) ---
+      {
+        id: "PG-S01",
+        destreza: "Suma de términos (Sₙ)",
+        enunciado: "Calcula la **suma de los primeros 4 términos ($S_4$)** de la progresión geométrica: $$2, 6, 18, 54, \\dots$$",
+        opciones: [
+          { latex: "$80$", correcta: true },
+          { latex: "$160$", correcta: false },
+          { latex: "$54$", correcta: false },
+          { latex: "$242$", correcta: false }
+        ]
+      },
+      {
+        id: "PG-S02",
+        destreza: "Suma de términos (Sₙ)",
+        enunciado: "Halla la **suma de los primeros 4 términos ($S_4$)** de la progresión: $$5, 10, 20, 40, \\dots$$",
+        opciones: [
+          { latex: "$75$", correcta: true },
+          { latex: "$80$", correcta: false },
+          { latex: "$40$", correcta: false },
+          { latex: "$155$", correcta: false }
+        ]
+      },
+      {
+        id: "PG-S03",
+        destreza: "Suma de términos (Sₙ)",
+        enunciado: "Determina la **suma de los primeros 5 términos ($S_5$)** de la progresión: $$3, 6, 12, 24, \\dots$$",
+        opciones: [
+          { latex: "$93$", correcta: true },
+          { latex: "$96$", correcta: false },
+          { latex: "$48$", correcta: false },
+          { latex: "$189$", correcta: false }
+        ]
+      },
+      {
+        id: "PG-S04",
+        destreza: "Suma de términos (Sₙ)",
+        enunciado: "Calcula la **suma de los primeros 3 términos ($S_3$)** de la progresión: $$4, 12, 36, \\dots$$",
+        opciones: [
+          { latex: "$52$", correcta: true },
+          { latex: "$104$", correcta: false },
+          { latex: "$36$", correcta: false },
+          { latex: "$48$", correcta: false }
+        ]
+      },
+      {
+        id: "PG-S05",
+        destreza: "Suma de términos (S∞)",
+        enunciado: "Calcula la **suma infinita ($S_\\infty = \\frac{a_1}{1 - r}$)** de la progresión convergente: $$18, 6, 2, \\frac{2}{3}, \\dots$$",
+        opciones: [
+          { latex: "$27$", correcta: true },
+          { latex: "$36$", correcta: false },
+          { latex: "$26$", correcta: false },
+          { latex: "$54$", correcta: false }
+        ]
+      },
+
+      // --- DESTREZA 5: PROBLEMAS DE APLICACIÓN REAL (2DO BGU) (5 reactivos) ---
+      {
+        id: "PG-A01",
+        destreza: "Modelación y aplicación",
+        enunciado: "Un cultivo de laboratorio inicia con $12$ bacterias ($a_1 = 12$) y se duplica cada hora ($r = 2$). ¿Cuántas bacterias habrá al iniciar la **quinta hora ($a_5$)**?",
+        opciones: [
+          { latex: "$192\\text{ bacterias}$", correcta: true },
+          { latex: "$384\\text{ bacterias}$", correcta: false },
+          { latex: "$96\\text{ bacterias}$", correcta: false },
+          { latex: "$60\\text{ bacterias}$", correcta: false }
+        ]
+      },
+      {
+        id: "PG-A02",
+        destreza: "Modelación y aplicación",
+        enunciado: "Se depositan $\\$1\\,000$ en una cuenta al $10\\%$ de interés compuesto anual ($r = 1.1$). Si $a_1 = 1\\,000$ es el capital inicial, ¿qué monto habrá al comenzar el **tercer año ($a_3$)**?",
+        opciones: [
+          { latex: "$\\$1\\,210$", correcta: true },
+          { latex: "$\\$1\\,200$", correcta: false },
+          { latex: "$\\$1\\,331$", correcta: false },
+          { latex: "$\\$1\\,100$", correcta: false }
+        ]
+      },
+      {
+        id: "PG-A03",
+        destreza: "Modelación y aplicación",
+        enunciado: "Una pelota sube $80\\text{ cm}$ en su primer rebote ($a_1 = 80$) y en cada rebote posterior alcanza la mitad de la altura previa ($r = \\frac{1}{2}$). ¿Qué altura alcanza en el **quinto rebote ($a_5$)**?",
+        opciones: [
+          { latex: "$5\\text{ cm}$", correcta: true },
+          { latex: "$10\\text{ cm}$", correcta: false },
+          { latex: "$2.5\\text{ cm}$", correcta: false },
+          { latex: "$20\\text{ cm}$", correcta: false }
+        ]
+      },
+      {
+        id: "PG-A04",
+        destreza: "Modelación y aplicación",
+        enunciado: "Una máquina adquirida en $\\$16\\,000$ ($a_1 = 16\\,000$) pierde la mitad de su valor cada año ($r = \\frac{1}{2}$). ¿Cuál será su valor contable al iniciar el **cuarto año ($a_4$)**?",
+        opciones: [
+          { latex: "$\\$2\\,000$", correcta: true },
+          { latex: "$\\$4\\,000$", correcta: false },
+          { latex: "$\\$1\\,000$", correcta: false },
+          { latex: "$\\$8\\,000$", correcta: false }
+        ]
+      },
+      {
+        id: "PG-A05",
+        destreza: "Modelación y aplicación",
+        enunciado: "En una campaña informativa, $3$ estudiantes envían un mensaje en la primera ronda ($a_1 = 3$) y cada receptor lo reenvía a $3$ compañeros más ($r = 3$). ¿Cuántas personas en total recibieron el mensaje al completar **4 rondas ($S_4$)**?",
+        opciones: [
+          { latex: "$120\\text{ personas}$", correcta: true },
+          { latex: "$81\\text{ personas}$", correcta: false },
+          { latex: "$243\\text{ personas}$", correcta: false },
+          { latex: "$363\\text{ personas}$", correcta: false }
+        ]
+      }
+    ];
+
+    let intentoActual = 1;
+    let notaIntento1 = null;
+    let notaIntento2 = null;
+    let idsUsadosIntento1 = [];
+    let ultimoFolio = "";
+    let ultimaNotaSubida = null;
+    let ultimaSincronizacionOk = false;
+
+    let retoIdx = 0;
+    let seleccionActualIdx = null;
+    let aciertosIntentoActual = 0;
+    let preguntasIntentoActual = [];
+    let opcionesActualesReto = [];
+
+    function getStorageKey() {
+      const ced = getCedulaActiva();
+      const mod = moduloId || '2DO_BGU_PROG_GEOM';
+      return ced ? `eval_pg25_${mod}_${ced}` : null;
+    }
+
+    function generarFolioUnico(cedula, nota) {
+      const base = `${cedula || 'EST'}-${moduloId || '2BGU'}-${nota}-${Date.now().toString(36).toUpperCase()}`;
+      let hash = 0;
+      for (let i = 0; i < base.length; i++) {
+        hash = ((hash << 5) - hash) + base.charCodeAt(i);
+        hash |= 0;
+      }
+      return `PG-${Math.abs(hash).toString(16).toUpperCase().padStart(6, '0')}`;
+    }
+
+    function cargarEstadoEvaluacionGuardado() {
+      const key = getStorageKey();
+      if (!key) return;
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (typeof data.notaIntento1 === 'number') notaIntento1 = data.notaIntento1;
+        if (typeof data.notaIntento2 === 'number') notaIntento2 = data.notaIntento2;
+        if (Array.isArray(data.idsUsadosIntento1)) idsUsadosIntento1 = data.idsUsadosIntento1;
+        if (typeof data.ultimoFolio === 'string') ultimoFolio = data.ultimoFolio;
+        if (notaIntento2 !== null) {
+          intentoActual = 2;
+        } else if (notaIntento1 !== null) {
+          intentoActual = 1;
+        }
+      } catch (e) {}
+    }
+
+    function guardarEstadoEvaluacion() {
+      const key = getStorageKey();
+      if (!key) return;
+      try {
+        localStorage.setItem(key, JSON.stringify({
+          notaIntento1,
+          notaIntento2,
+          idsUsadosIntento1,
+          ultimoFolio
+        }));
+      } catch (e) {}
+    }
+
+    function sortear5De25(excluirIds = []) {
+      const seleccionadas = [];
+      for (let bloque = 0; bloque < 5; bloque++) {
+        const inicio = bloque * 5;
+        const grupo = bancoMaestro25.slice(inicio, inicio + 5);
+        const disponibles = grupo.filter(q => !excluirIds.includes(q.id));
+        const pool = disponibles.length > 0 ? disponibles : grupo;
+        const elegida = pool[randomInt(pool.length)];
+        seleccionadas.push({ ...elegida });
+      }
+      return mezclarArreglo(seleccionadas);
+    }
+
+    function iniciarBancoIntento(numIntento) {
+      intentoActual = numIntento;
+      retoIdx = 0;
+      aciertosIntentoActual = 0;
+      const excluir = numIntento === 2 ? idsUsadosIntento1 : [];
+      preguntasIntentoActual = sortear5De25(excluir);
+      if (numIntento === 1) {
+        idsUsadosIntento1 = preguntasIntentoActual.map(q => q.id);
+      }
+      cargarPreguntaReto();
+    }
+
+    function cargarPreguntaReto() {
+      seleccionActualIdx = null;
+      if (!preguntasIntentoActual.length) {
+        preguntasIntentoActual = sortear5De25(intentoActual === 2 ? idsUsadosIntento1 : []);
+      }
+      const q = preguntasIntentoActual[retoIdx];
+      opcionesActualesReto = mezclarArreglo(q.opciones);
+
+      document.getElementById('attempt-badge').textContent = `Intento ${intentoActual} de 2`;
+      document.getElementById('reto-counter').textContent = `Pregunta ${retoIdx + 1} de ${preguntasIntentoActual.length}`;
+      document.getElementById('reto-attempt-info').textContent =
+        intentoActual === 1 ? 'Intento 1 (se enviará al finalizar)' : 'Intento 2 (5 preguntas nuevas • se promedia)';
+      document.getElementById('reto-progress-fill').style.width = `${((retoIdx + 1) / preguntasIntentoActual.length) * 100}%`;
+      document.getElementById('reto-domain-tag').textContent = `${q.destreza} • Cód. ${q.id}`;
+      document.getElementById('reto-math-prompt').innerHTML = `<strong>${retoIdx + 1}.</strong> ${q.enunciado}`;
+
+      const btnNext = document.getElementById('btn-next-reto');
+      btnNext.disabled = true;
+      btnNext.textContent = retoIdx < preguntasIntentoActual.length - 1
+        ? 'Confirmar y siguiente →'
+        : (intentoActual === 1 ? '📤 Finalizar y Enviar Intento 1' : '📤 Finalizar y Promediar Nota');
+
+      document.getElementById('reto-selection-hint').textContent = 'Selecciona una opción para continuar.';
+
+      const optContainer = document.getElementById('reto-options');
+      optContainer.innerHTML = '';
+      const letras = ['A', 'B', 'C', 'D'];
+
+      opcionesActualesReto.forEach((op, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'option-btn';
+        btn.innerHTML = `<span class="option-letter">${letras[i]}</span><span>${op.latex}</span>`;
+        btn.onclick = () => seleccionarOpcionEvaluacion(i, btn);
+        optContainer.appendChild(btn);
+      });
+
+      renderAllMath(document.getElementById('view-reto'));
+    }
+
+    function seleccionarOpcionEvaluacion(idx, btnEl) {
+      seleccionActualIdx = idx;
+      document.querySelectorAll('#reto-options .option-btn').forEach(b => b.classList.remove('selected-neutral'));
+      btnEl.classList.add('selected-neutral');
+
+      document.getElementById('btn-next-reto').disabled = false;
+      document.getElementById('reto-selection-hint').textContent = 'Opción marcada. Pulsa el botón para registrar y avanzar.';
+    }
+
+    function siguientePreguntaReto() {
+      if (seleccionActualIdx === null) return;
+
+      if (opcionesActualesReto[seleccionActualIdx].correcta) {
+        aciertosIntentoActual++;
+      }
+
+      if (retoIdx < preguntasIntentoActual.length - 1) {
+        retoIdx++;
+        cargarPreguntaReto();
+      } else {
+        finalizarIntentoEvaluacion();
+      }
+    }
+
+    async function finalizarIntentoEvaluacion() {
+      const totalPregs = preguntasIntentoActual.length;
+      const notaObtenida = Number(((aciertosIntentoActual / totalPregs) * 10).toFixed(2));
+      let notaParaSubir = notaObtenida;
+
+      if (intentoActual === 1) {
+        notaIntento1 = notaObtenida;
+        notaParaSubir = notaIntento1;
+      } else {
+        notaIntento2 = notaObtenida;
+        notaParaSubir = Number(((notaIntento1 + notaIntento2) / 2).toFixed(2));
+      }
+
+      ultimoFolio = generarFolioUnico(getCedulaActiva(), notaParaSubir);
+      guardarEstadoEvaluacion();
+      await mostrarComprobanteYEnviar(notaParaSubir);
+    }
+
+    async function reintentarEnvioPlataforma() {
+      if (ultimaNotaSubida === null) return;
+      await mostrarComprobanteYEnviar(ultimaNotaSubida);
+    }
+
+    async function mostrarComprobanteYEnviar(notaParaSubir) {
+      ultimaNotaSubida = notaParaSubir;
+      document.getElementById('reto-active-area').style.display = 'none';
+      document.getElementById('reto-result-area').style.display = 'block';
+
+      const cedula = getCedulaActiva();
+      const esSegundoIntento = notaIntento2 !== null;
+      const fechaActual = new Date().toLocaleString('es-EC');
+
+      document.getElementById('attempt-badge').textContent = esSegundoIntento ? '2 de 2 intentos usados' : '1 de 2 intentos usados';
+      document.getElementById('medal-icon').textContent = esSegundoIntento ? '🏆' : '📤';
+      document.getElementById('medal-title').textContent = esSegundoIntento
+        ? 'Evaluación Definitiva Completada (Promedio de 2 Intentos)'
+        : 'Intento 1 Enviado a la Plataforma';
+
+      document.getElementById('final-grade-display').textContent = `${notaParaSubir.toFixed(2)} / 10.00`;
+      document.getElementById('final-summary-text').textContent = esSegundoIntento
+        ? `Promedio oficial calculado: (${notaIntento1.toFixed(2)} + ${notaIntento2.toFixed(2)}) ÷ 2 = ${notaParaSubir.toFixed(2)} / 10.00.`
+        : `Has obtenido ${notaIntento1.toFixed(2)} / 10.00 en tu primer intento (5 reactivos sorteados de 25). Esta nota ya fue enviada a tu plataforma.`;
+
+      document.getElementById('rec-student').textContent = cedula || 'Sin cédula ingresada';
+      document.getElementById('rec-att1').textContent = notaIntento1 !== null ? `${notaIntento1.toFixed(2)} / 10.00` : '--';
+      document.getElementById('rec-att2').textContent = notaIntento2 !== null ? `${notaIntento2.toFixed(2)} / 10.00` : 'No realizado';
+      document.getElementById('rec-official').textContent = `${notaParaSubir.toFixed(2)} / 10.00`;
+      document.getElementById('rec-modulo').textContent = moduloId || (paralelo ? `2DO-BGU-${paralelo.toUpperCase()}` : '2DO-BGU-PROG-GEOM');
+      document.getElementById('rec-date').textContent = `${ultimoFolio || 'PG-OK'} • ${fechaActual}`;
+
+      document.getElementById('second-attempt-panel').style.display = esSegundoIntento ? 'none' : 'block';
+
+      const syncBox = document.getElementById('sync-status-box');
+      const retryBtn = document.getElementById('btn-retry-sync');
+      syncBox.className = 'sync-status';
+      syncBox.textContent = '⏳ Enviando calificación a tu plataforma...';
+
+      let resRender = { ok: false };
+      if (typeof window.enviarNotaPlataforma === 'function') {
+        resRender = await window.enviarNotaPlataforma(notaParaSubir);
+      }
+
+      try {
+        window.parent.postMessage({
+          tipo: 'MODULO_COMPLETADO',
+          modulo_id: moduloId,
+          cedula: cedula,
+          nota: notaParaSubir,
+          intento: esSegundoIntento ? 2 : 1,
+          folio: ultimoFolio
+        }, '*');
+      } catch (e) {}
+
+      if (!cedula) {
+        ultimaSincronizacionOk = false;
+        syncBox.className = 'sync-status warn';
+        syncBox.textContent = '⚠️ No se detectó cédula en la URL. Ingresa tu cédula arriba y pulsa "Reintentar envío a plataforma".';
+        retryBtn.style.display = 'inline-flex';
+      } else if (!moduloId) {
+        ultimaSincronizacionOk = false;
+        syncBox.className = 'sync-status warn';
+        syncBox.textContent = `⚠️ Nota (${notaParaSubir.toFixed(2)}/10) calculada para cédula ${cedula}, pero falta modulo_id en la URL para enviar al servidor.`;
+        retryBtn.style.display = 'none';
+      } else if (resRender.ok) {
+        ultimaSincronizacionOk = true;
+        syncBox.className = 'sync-status';
+        syncBox.textContent = `✅ Calificación oficial (${notaParaSubir.toFixed(2)} / 10.00) subida correctamente a la plataforma para la cédula ${cedula}.`;
+        retryBtn.style.display = 'none';
+      } else {
+        ultimaSincronizacionOk = false;
+        syncBox.className = 'sync-status warn';
+        syncBox.textContent = `⚠️ Sin confirmación inmediata del servidor (posible corte de red). Tu nota (${notaParaSubir.toFixed(2)}/10) está guardada y se reenviará automáticamente al detectar conexión.`;
+        retryBtn.style.display = 'inline-flex';
+      }
+
+      setTeacherState(
+        notaParaSubir >= 7 ? 'happy' : 'support',
+        `Nota registrada: ${notaParaSubir.toFixed(2)}`,
+        esSegundoIntento
+          ? `Completaste tus 2 intentos. Tu promedio definitivo es <strong>${notaParaSubir.toFixed(2)} / 10.00</strong> y ya fue enviado a la plataforma.`
+          : `Tu 1er intento obtuvo <strong>${notaParaSubir.toFixed(2)} / 10.00</strong> y ya se envió a la plataforma. Si lo deseas, puedes usar tu 2do intento con 5 preguntas nuevas para promediar.`,
+        `Tu calificación de ${notaParaSubir} sobre diez ha sido registrada.`
+      );
+    }
+
+    function iniciarSegundoIntento() {
+      if (notaIntento2 !== null) return;
+      document.getElementById('reto-result-area').style.display = 'none';
+      document.getElementById('reto-active-area').style.display = 'block';
+      iniciarBancoIntento(2);
+      setTeacherState(
+        'explaining',
+        'Intento 2 de 2',
+        'Iniciaste tu <strong>2do y último intento</strong> con 5 ejercicios nuevos del banco de 25. Al finalizar se promediará con tu Intento 1.',
+        'Segundo y último intento iniciado. Mucho éxito.'
+      );
+    }
+
+    window.addEventListener('online', () => {
+      if (ultimaNotaSubida !== null && !ultimaSincronizacionOk) {
+        reintentarEnvioPlataforma();
+      }
+    });
+
+    /* =========================================================================
+       8. NAVEGACIÓN ENTRE LOS 4 PASOS
+       ========================================================================= */
+    function cambiarBloque(bloque) {
+      document.querySelectorAll('.stage-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.section-view').forEach(v => v.classList.remove('active'));
+
+      document.getElementById(`tab-${bloque}`).classList.add('active');
+      document.getElementById(`view-${bloque}`).classList.add('active');
+
+      if (bloque === 'clase') {
+        renderizarPizarra(false);
+        setTeacherState(
+          'explaining',
+          'Paso 1 • Pizarra',
+          'Recuerda: en una <strong>progresión geométrica</strong> cada término se multiplica por la razón $r$. Revisa las fórmulas y los 2 ejemplos paso a paso.',
+          null
+        );
+      } else if (bloque === 'entreno') {
+        cargarEntrenamiento();
+        setTeacherState(
+          'explaining',
+          'Paso 2 • Entrenamiento',
+          'Resuelve estos 3 ejercicios de práctica. Puedes pedir hasta 2 pistas graduales.',
+          'Paso dos: modo entrenamiento con pistas.'
+        );
+      } else if (bloque === 'deberes') {
+        if (document.getElementById('hw-done-area').style.display !== 'block') {
+          cargarDeber();
+        }
+        setTeacherState(
+          'explaining',
+          'Paso 3 • Deberes (10)',
+          'Completa los 10 ejercicios del deber para dominar el cálculo de razón, término general y suma geométrica.',
+          'Paso tres: diez ejercicios de deberes prácticos.'
+        );
+      } else if (bloque === 'reto') {
+        cargarEstadoEvaluacionGuardado();
+        if (notaIntento1 !== null) {
+          const notaVigente = notaIntento2 !== null
+            ? Number(((notaIntento1 + notaIntento2) / 2).toFixed(2))
+            : notaIntento1;
+          mostrarComprobanteYEnviar(notaVigente);
+        } else {
+          iniciarBancoIntento(1);
+          setTeacherState(
+            'explaining',
+            'Paso 4 • Evaluación',
+            'Responde los 5 ejercicios sorteados al azar de nuestro banco de 25 problemas. Cuentas con máximo 2 intentos.',
+            'Paso cuatro: evaluación final aleatoria de cinco preguntas.'
+          );
+        }
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /* INICIALIZACIÓN AL CARGAR */
+    document.addEventListener('DOMContentLoaded', () => {
+      inicializarDatosPlataforma();
+      cargarEstadoEvaluacionGuardado();
+      renderizarPizarra(false);
+      renderAllMath();
+    });
+  </script>
+</body>
+</html>
